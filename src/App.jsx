@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Header from "./components/Header";
 import PokemonGrid from "./components/PokemonGrid";
 import { getPokemonList, getPokemon } from "./services/pokemonApi";
+import Loader from "./components/Loader";
 
 function App() {
   const [pokemon, setPokemon] = useState([]);
@@ -57,9 +58,7 @@ function App() {
             </button>
           </div>
         ) : loading ? (
-          <div className="py-20 text-center text-slate-500">
-            Loading Pokémon...
-          </div>
+          <Loader />
         ) : (
           <PokemonGrid
             pokemon={filteredPokemon}
