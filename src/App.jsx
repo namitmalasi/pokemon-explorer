@@ -3,6 +3,7 @@ import Header from "./components/Header";
 import PokemonGrid from "./components/PokemonGrid";
 import { getPokemonList, getPokemon } from "./services/pokemonApi";
 import Loader from "./components/Loader";
+import useDebounce from "./hooks/useDebounce";
 
 function App() {
   const [pokemon, setPokemon] = useState([]);
@@ -14,6 +15,8 @@ function App() {
   const [hasMore, setHasMore] = useState(true);
 
   const LIMIT = 20;
+
+  const debouncedSearch = useDebounce(search, 500);
 
   const loadPokemon = async () => {
     try {
@@ -58,13 +61,35 @@ function App() {
     }
   };
 
+  const searchPokemon = async (name) => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const result = await getPokemon(name);
+
+      setPokemon([result]);
+      setHasMore(false);
+    } catch (err) {
+      setPokemon([]);
+      setError("Pokémon not found. Try searching for another Pokémon.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadPokemon();
   }, []);
 
-  const filteredPokemon = pokemon.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  useEffect(() => {
+    if (!debouncedSearch.trim()) {
+      loadPokemon();
+      return;
+    }
+
+    searchPokemon(debouncedSearch.trim());
+  }, [debouncedSearch]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -73,14 +98,26 @@ function App() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {error ? (
           <div className="py-20 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-2xl">
+              🔍
+            </div>
+
             <h2 className="text-xl font-bold text-slate-900">
-              Something went wrong
+              {debouncedSearch ? "Pokémon not found" : "Something went wrong"}
             </h2>
 
-            <p className="mt-2 text-slate-500">{error}</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+              {error}
+            </p>
 
             <button
-              onClick={loadPokemon}
+              onClick={() => {
+                if (debouncedSearch) {
+                  searchPokemon(debouncedSearch);
+                } else {
+                  loadPokemon();
+                }
+              }}
               className="mt-5 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
             >
               Try Again
@@ -91,11 +128,11 @@ function App() {
         ) : (
           <>
             <PokemonGrid
-              pokemon={filteredPokemon}
+              pokemon={pokemon}
               onPokemonClick={(item) => console.log(item)}
             />
 
-            {hasMore && !search && (
+            {hasMore && !debouncedSearch && !loadingMore && (
               <div className="mt-10 flex justify-center">
                 <button
                   onClick={loadMorePokemon}
