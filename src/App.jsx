@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import Header from "./components/Header";
 import PokemonGrid from "./components/PokemonGrid";
-import { getPokemonList, getPokemon } from "./services/pokemonApi";
+import {
+  getPokemonList,
+  getPokemon,
+  getPokemonByType,
+} from "./services/pokemonApi";
 import Loader from "./components/Loader";
 import useDebounce from "./hooks/useDebounce";
+import TypeFilter from "./components/TypeFilter";
 
 function App() {
   const [pokemon, setPokemon] = useState([]);
@@ -13,6 +18,7 @@ function App() {
   const [error, setError] = useState("");
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
+  const [selectedType, setSelectedType] = useState("all");
 
   const LIMIT = 20;
 
@@ -78,13 +84,50 @@ function App() {
     }
   };
 
+  const handleTypeChange = async (type) => {
+    setSelectedType(type);
+    setSearch("");
+    setError("");
+
+    if (type === "all") {
+      loadPokemon();
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const data = await getPokemonByType(type);
+
+      const firstTwenty = data.pokemon.slice(0, 20);
+
+      const detailedPokemon = await Promise.all(
+        firstTwenty.map((item) => getPokemon(item.pokemon.name)),
+      );
+
+      setPokemon(detailedPokemon);
+      setHasMore(data.pokemon.length > 20);
+      setOffset(20);
+    } catch (err) {
+      setPokemon([]);
+      setError("Unable to load Pokémon for this type.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadPokemon();
   }, []);
 
   useEffect(() => {
     if (!debouncedSearch.trim()) {
-      loadPokemon();
+      if (selectedType === "all") {
+        loadPokemon();
+      } else {
+        handleTypeChange(selectedType);
+      }
+
       return;
     }
 
@@ -96,6 +139,10 @@ function App() {
       <Header search={search} setSearch={setSearch} />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <TypeFilter
+          selectedType={selectedType}
+          onTypeChange={handleTypeChange}
+        />
         {error ? (
           <div className="py-20 text-center">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-2xl">
